@@ -52,3 +52,28 @@ addEventListener('message', e => {
   }
 });
 </script></html>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+// Kasa Defteri: Efe'nin telefonuna gerçek bildirim
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function (OneSignal) {
+  await OneSignal.init({
+    appId: 'efd77815-9243-4c05-8054-e5472fc5ecc8',
+    serviceWorkerPath: '/KASA/push/OneSignalSDKWorker.js',
+    serviceWorkerParam: { scope: '/KASA/push/' }
+  });
+  if (location.hash !== '#bildirim') return;
+  const b = document.createElement('button');
+  b.textContent = '🔔 Bu telefona bildirim gelsin';
+  b.style.cssText = 'position:fixed;left:16px;right:16px;bottom:24px;z-index:99;padding:16px;border:0;border-radius:14px;background:#ff4f00;color:#fff;font:700 17px system-ui';
+  b.onclick = async () => {
+    await OneSignal.Notifications.requestPermission();
+    if (OneSignal.Notifications.permission) {
+      OneSignal.User.addTag('rol', 'efe');
+      b.textContent = '✓ Bildirimler açık';
+      setTimeout(() => b.remove(), 2500);
+    } else b.textContent = 'İzin verilmedi, tekrar dene';
+  };
+  document.body.appendChild(b);
+});
+</script>
