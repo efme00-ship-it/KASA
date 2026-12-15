@@ -39,4 +39,16 @@ if (!LINK.startsWith('https://script.google.com/')) {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
-</html>
+<script>
+// Kasa Defteri: isim, şifre ve dükkan bu telefonda hatırlansın
+addEventListener('message', e => {
+  let ad = ''; try { ad = new URL(e.origin).hostname } catch (_) {}
+  if (!/\.googleusercontent\.com$/.test(ad)) return;
+  const d = e.data || {};
+  let v = {}; try { v = JSON.parse(localStorage.getItem('kasa-ayar') || '{}') } catch (_) {}
+  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: v }, e.origin);
+  if (d.kasa === 'yaz' && ['kasa-isim', 'kasa-pin', 'kasa-dukkan'].includes(d.k) && typeof d.v === 'string') {
+    v[d.k] = d.v; try { localStorage.setItem('kasa-ayar', JSON.stringify(v)) } catch (_) {}
+  }
+});
+</script></html>
