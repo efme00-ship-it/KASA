@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kasa Defteri</title>
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Kasa Defteri">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;height:100%;background:#111;overflow:hidden}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#111}
+#bekle{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#bbb;font:16px system-ui,sans-serif;text-align:center;padding:24px}
+#bekle img{width:96px;height:96px;border-radius:22px}
+</style>
+</head>
+<body>
+<div id="bekle"><img src="icon-192.png" alt=""><span id="yazi">Kasa Defteri açılıyor…</span></div>
+<script>
+// ↓↓↓ Apps Script'teki "Web uygulaması" linkini tırnakların içine yapıştır ↓↓↓
+const LINK = 'https://script.google.com/macros/s/AKfycbwczbcNDAFkXMzGcWKROv417VGuS7qjJINSOdWQJPW4dl30AYJ2HUZLRDpl_E1Nukn--g/exec';
+// ↑↑↑
+
+if (!LINK.startsWith('https://script.google.com/')) {
+  document.getElementById('yazi').textContent = 'index.html dosyasındaki LINK satırına Apps Script linkini yapıştırman gerekiyor.';
+} else {
+  const f = document.createElement('iframe');
+  f.src = LINK;
+  f.title = 'Kasa Defteri';
+  f.allow = 'clipboard-write';
+  f.onload = () => document.getElementById('bekle').remove();
+  document.body.appendChild(f);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
