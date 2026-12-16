@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Şehri Sabun · QR kodları</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eee;font:16px/1.4 system-ui,-apple-system,sans-serif;color:#111}
+.ust{max-width:900px;margin:0 auto;padding:20px 16px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ust h1{font-size:20px;margin:0;flex:1}
+.ust button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#ff5a00;color:#fff;font:700 16px system-ui;cursor:pointer}
+.grid{max-width:900px;margin:0 auto;padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.kart{background:#fff;border-radius:20px;padding:22px 18px;text-align:center;border:2px solid #111;break-inside:avoid}
+.kart .marka{font-weight:800;font-size:20px;letter-spacing:-.01em}
+.kart .marka b{color:#ff5a00}
+.kart .qr svg{width:190px;height:190px;display:block;margin:12px auto}
+.kart .kim{font-size:22px;font-weight:800;margin-top:2px}
+.kart .alt{font-size:14px;color:#555}
+@media print{body{background:#fff}.ust{display:none}.grid{gap:10mm;padding:0}.kart{border-width:1.5px}}
+</style>
+</head>
+<body>
+<div class="ust"><h1>Tezgah için QR kodları</h1><button onclick="print()">🖨 Yazdır</button></div>
+<div class="grid" id="grid"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+const SAYFA = 'https://efme00-ship-it.github.io/KASA/iletisim.html';
+const KARTLAR = [
+  { k: '', kim: 'Bize ulaşın', alt: 'Okutun, kime ulaşmak istediğinizi seçin' },
+  { k: 'efe', kim: 'Efe', alt: 'Okutun, Efe sizi geri arasın' },
+  { k: 'zafer', kim: 'Zafer', alt: 'Okutun, Zafer sizi geri arasın' },
+  { k: 'esra', kim: 'Esra', alt: 'Okutun, Esra sizi geri arasın' },
+  { k: 'seda', kim: 'Seda', alt: 'Okutun, Seda sizi geri arasın' }
+];
+document.getElementById('grid').innerHTML = KARTLAR.map(x => {
+  const q = qrcode(0, 'M'); q.addData(SAYFA + (x.k ? '?k=' + x.k : '')); q.make();
+  return `<div class="kart"><div class="marka">Şehri <b>Sabun</b></div><div class="qr">${q.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
+    <div class="kim">${x.kim}</div><div class="alt">${x.alt}</div></div>`;
+}).join('');
+</script>
+</body>
+</html>
