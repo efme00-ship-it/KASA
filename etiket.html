@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etiketler</title>
+<meta name="theme-color" content="#0d0d10">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--acc:#ff5a00;--mute:#a3a6ae;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box}
+body{margin:0;background:#0d0d10;color:#f3f3f5;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.ust{position:sticky;top:0;z-index:2;background:rgba(13,13,16,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:12px 14px;display:grid;gap:10px}
+.ust h1{font-size:19px;margin:0}.ust h1 b{color:var(--acc)}
+.boy{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.boy button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#f3f3f5;font:600 13px/1.2 inherit;padding:4px}
+.boy button[aria-pressed=true]{background:#fff;color:#111}
+.yaz{min-height:50px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 17px inherit}
+.not{color:var(--mute);font-size:13px;margin:0}
+.alan{padding:14px;overflow:hidden}
+.sayfa{background:#fff;color:#111;transform-origin:top left;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.izgara{display:grid}
+.et{overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1.6mm 2mm;border:.2mm dashed #ccc;gap:.4mm}
+.et .m{font-size:2.2mm;color:#777;letter-spacing:.02em;line-height:1}
+.et .a{font-weight:700;font-size:3.1mm;line-height:1.15;max-height:7.2mm;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.et .f{font-weight:800;font-size:3.6mm;line-height:1.1}
+.et svg{width:100%;flex:1;min-height:0}
+.hata{padding:40px 20px;text-align:center;color:var(--mute)}
+@media print{
+  body{background:#fff}
+  .ust,.not{display:none!important}
+  .alan{padding:0}
+  .sayfa{transform:none!important;box-shadow:none;margin:0;break-after:page}
+  .sayfa:last-child{break-after:auto}
+  .et{border-color:transparent}
+}
+</style>
+<style id="pg"></style>
+</head>
+<body>
+<div class="ust">
+  <h1>🏷️ <b id="say">0</b> etiket</h1>
+  <div class="boy" id="boy">
+    <button data-b="a24">A4 · 24'lü<br>70×37 mm</button>
+    <button data-b="a40">A4 · 40'lı<br>52×30 mm</button>
+    <button data-b="t50">Etiket yazıcısı<br>50×30 mm</button>
+  </div>
+  <button class="yaz" id="yaz">🖨 Yazdır</button>
+  <p class="not">Yazdır'a basınca yazıcını ya da "PDF olarak kaydet"i seç. Ölçek <b>%100</b>, kenar boşluğu <b>Yok</b> olsun.</p>
+</div>
+<div class="alan" id="alan"></div>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script>
+{
+const BOY = {
+  a24: { sayfa: [210, 297], kol: 3, sat: 8, w: 70, h: 37, kod: 11 },
+  a40: { sayfa: [210, 297], kol: 4, sat: 10, w: 52.5, h: 29.7, kod: 9 },
+  t50: { sayfa: [50, 30], kol: 1, sat: 1, w: 50, h: 30, kod: 10 }
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function coz(h) { h = h.replace(/-/g, '+').replace(/_/g, '/'); while (h.length % 4) h += '='; return JSON.parse(decodeURIComponent(escape(atob(h)))); }
+let veri = null;
+try { veri = coz(location.hash.slice(1)); } catch (e) {}
+const alan = document.getElementById('alan');
+const ean13ok = k => { if (!/^\d{13}$/.test(k)) return false; let t = 0; for (let i = 0; i < 12; i++) t += (+k[i]) * (i % 2 ? 3 : 1); return (10 - t % 10) % 10 === +k[12]; };
+const bicim = k => ean13ok(k) ? 'EAN13' : /^\d{8}$/.test(k) ? 'EAN8' : /^\d{12}$/.test(k) ? 'UPC' : 'CODE128';
+let boy = 'a24';
+try { boy = localStorage.getItem('etiket-boy') || 'a24'; } catch (e) {}
+if (!BOY[boy]) boy = 'a24';
+function ciz() {
+  document.querySelectorAll('#boy button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === boy));
+  if (!veri || !Array.isArray(veri.l) || !veri.l.length) { alan.innerHTML = '<div class="hata">Etiket bilgisi bulunamadı.<br>Uygulamadan tekrar "Etiketleri yazdır"a bas.</div>'; return; }
+  const B = BOY[boy], tek = [];
+  veri.l.forEach(x => { for (let i = 0; i < Math.min(99, x[3] || 1); i++) tek.push(x); });
+  document.getElementById('say').textContent = tek.length;
+  document.getElementById('pg').textContent = `@page{size:${B.sayfa[0]}mm ${B.sayfa[1]}mm;margin:0}`;
+  const adet = B.kol * B.sat, sayfalar = [];
+  for (let i = 0; i < tek.length; i += adet) sayfalar.push(tek.slice(i, i + adet));
+  alan.innerHTML = sayfalar.map(sf => `<div class="sayfa" style="width:${B.sayfa[0]}mm;height:${B.sayfa[1]}mm">
+    <div class="izgara" style="grid-template-columns:repeat(${B.kol},${B.w}mm);grid-auto-rows:${B.h}mm">
+    ${sf.map(x => `<div class="et"><div class="m">${esc(veri.m || '')}</div><div class="a">${esc(x[0])}</div><div class="f">${esc(x[1])}</div><svg data-k="${esc(x[2])}" style="max-height:${B.kod}mm"></svg></div>`).join('')}
+    </div></div>`).join('');
+  alan.querySelectorAll('svg[data-k]').forEach(svg => {
+    const k = svg.dataset.k;
+    const ayar = { displayValue: true, fontSize: 16, height: 46, margin: 0, width: 2, textMargin: 1 };
+    try { JsBarcode(svg, k, { ...ayar, format: bicim(k) }); }
+    catch (e) { try { JsBarcode(svg, k, { ...ayar, format: 'CODE128' }); } catch (e2) { svg.outerHTML = '<div style="font-size:3mm">' + esc(k) + '</div>'; return; } }
+    const w = svg.getAttribute('width'), h = svg.getAttribute('height');
+    if (w && h) { svg.setAttribute('viewBox', `0 0 ${parseFloat(w)} ${parseFloat(h)}`); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet'); }
+  });
+  olcekle();
+}
+function olcekle() {
+  const B = BOY[boy], px = B.sayfa[0] * 96 / 25.4, k = Math.min(1, (alan.clientWidth) / px);
+  alan.querySelectorAll('.sayfa').forEach(s => { s.style.transform = `scale(${k})`; s.style.marginBottom = `${-(1 - k) * B.sayfa[1] * 96 / 25.4 + 14}px`; });
+}
+document.getElementById('boy').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; boy = b.dataset.b; try { localStorage.setItem('etiket-boy', boy); } catch (_) {} ciz(); };
+document.getElementById('yaz').onclick = () => window.print();
+addEventListener('resize', olcekle);
+if (window.JsBarcode) ciz(); else addEventListener('load', ciz);
+}
+</script>
+</body>
+</html>
