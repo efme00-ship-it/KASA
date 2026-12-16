@@ -71,6 +71,23 @@ if (!LINK.startsWith('https://script.google.com/')) {
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+// ===== Galeriden "Paylaş" ile gelen fotoğraflar =====
+let bekleyenPaylas = null;
+const paylasSoz = (async () => {
+  try {
+    const n = parseInt(new URLSearchParams(location.search).get('paylas') || '0', 10);
+    if (!(n > 0)) return;
+    history.replaceState(null, '', location.pathname);
+    const c = await caches.open('paylas'), sonuc = [];
+    for (let i = 0; i < Math.min(n, 6); i++) {
+      const r = await c.match(new URL('__paylas/' + i, location.href).href);
+      if (r) sonuc.push(await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); r.blob().then(b => fr.readAsDataURL(b)); }));
+    }
+    await caches.delete('paylas');
+    if (sonuc.length) bekleyenPaylas = sonuc;
+  } catch (_) {}
+})();
+
 // ===== Uygulamayla konuşma (ayarlar, barkod, bildirim, titreşim) =====
 let icKaynak = null, icPencere = null;
 const gonder = m => { if (icPencere && icKaynak) icPencere.postMessage(m, icKaynak); };
@@ -82,6 +99,7 @@ addEventListener('message', e => {
   const d = e.data || {};
   icKaynak = e.origin; icPencere = e.source;
   if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 2 }, e.origin);
+  if (d.kasa === 'al') paylasSoz.then(() => { if (bekleyenPaylas) { e.source.postMessage({ kasa: 'paylas', dosyalar: bekleyenPaylas }, e.origin); bekleyenPaylas = null; } });
   if (d.kasa === 'yaz' && /^kasa-[a-z]+$/.test(d.k) && typeof d.v === 'string' && d.v.length < 200000) {
     const v = ayarAl(); v[d.k] = d.v; try { localStorage.setItem('kasa-ayar', JSON.stringify(v)) } catch (_) {}
   }
