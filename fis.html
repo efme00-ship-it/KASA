@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Şehri Sabun · Fiş</title>
+<meta name="theme-color" content="#0d0d10">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0d0d10;color:#f3f3f5;font:16px/1.5 system-ui,-apple-system,sans-serif}
+.blob{position:fixed;border-radius:50%;filter:blur(40px);pointer-events:none}
+.b1{width:320px;height:320px;background:#ff5a00;opacity:.28;top:-120px;right:-120px}
+.b2{width:280px;height:280px;background:#7a3cff;opacity:.16;bottom:-90px;left:-130px}
+main{position:relative;max-width:460px;margin:0 auto;padding:28px 16px 40px}
+.fis{background:#fff;color:#111;border-radius:24px;padding:24px 20px 20px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.marka{text-align:center;font-size:26px;font-weight:800;letter-spacing:-.01em}
+.marka b{color:#ff5a00}
+.dk{text-align:center;color:#555;font-size:14px;margin-top:2px}
+.tarih{text-align:center;color:#777;font-size:13px;margin:6px 0 16px}
+.cizgi{border-top:2px dashed #ddd;margin:14px 0}
+.kalem{display:flex;gap:10px;padding:7px 0;font-size:16px}
+.kalem .ad{flex:1}
+.kalem .ad small{display:block;color:#777;font-size:13px}
+.kalem .t{font-weight:700;white-space:nowrap}
+.satir{display:flex;justify-content:space-between;color:#555;font-size:15px;padding:2px 0}
+.satir.ind{color:#1a9a50;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px}
+.top span{font-size:18px;font-weight:600}
+.top b{font-size:34px;color:#ff5a00;letter-spacing:-.02em}
+.odeme{text-align:right;color:#777;font-size:14px}
+.adres{text-align:center;color:#555;font-size:13px;margin-top:14px}
+.tes{text-align:center;font-size:17px;font-weight:600;margin-top:10px}
+.btns{display:flex;gap:8px;margin-top:16px}
+.btns button{flex:1;min-height:50px;border:0;border-radius:14px;font:700 15px system-ui,sans-serif;cursor:pointer;color:#fff;background:#ff5a00}
+.btns button.g{background:rgba(255,255,255,.12)}
+.not{color:#a3a6ae;font-size:13px;text-align:center;margin-top:12px}
+.hata{text-align:center;padding:60px 20px;color:#a3a6ae}
+@media print{body{background:#fff}.blob,.btns,.not{display:none}.fis{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div>
+<main id="m"></main>
+<script>
+const ADRES = {
+  E: { ad: 'Şehri Sabun Eskidji Bazaar', adres: 'Eskidji Bazaar AVM, C Katı, No: CK-0025' },
+  K: { ad: 'Şehri Sabun Kapalı Çarşı', adres: 'Kapalı Çarşı' }
+};
+const ODEME = { nakit: 'Nakit', kart: 'Kart', havale: 'IBAN' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tl = n => (Math.round(Number(n) * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+const pad = n => String(n).padStart(2, '0');
+function coz(h) {
+  h = h.replace(/-/g, '+').replace(/_/g, '/'); while (h.length % 4) h += '=';
+  return JSON.parse(decodeURIComponent(escape(atob(h))));
+}
+let f = null;
+try { f = coz(location.hash.slice(1)); } catch (e) {}
+if (!f || !Array.isArray(f.k)) {
+  document.getElementById('m').innerHTML = '<div class="hata">Fiş bulunamadı.<br>QR kodu tekrar okutmayı deneyin.</div>';
+} else {
+  const d = new Date(f.z), dk = ADRES[f.d] || ADRES.E;
+  document.getElementById('m').innerHTML = `<div class="fis" id="fis">
+    <div class="marka">Şehri <b>Sabun</b></div>
+    <div class="dk">${esc(dk.ad.replace('Şehri Sabun ', ''))}</div>
+    <div class="tarih">${d.getDate()}.${pad(d.getMonth() + 1)}.${d.getFullYear()} · ${pad(d.getHours())}:${pad(d.getMinutes())}</div>
+    <div class="cizgi"></div>
+    ${f.k.map(k => `<div class="kalem"><span class="ad">${esc(k[0])}<small>${k[1] ? k[1] + ' ml' : ''}${k[2] > 1 ? (k[1] ? ' · ' : '') + k[2] + ' × ' + tl(k[3]) + ' ₺' : ''}</small></span><span class="t">${tl(k[3] * k[2])} ₺</span></div>`).join('')}
+    <div class="cizgi"></div>
+    ${f.i ? `<div class="satir"><span>Ara toplam</span><span>${tl(f.a)} ₺</span></div><div class="satir ind"><span>İndirim</span><span>−${tl(f.i)} ₺</span></div>` : ''}
+    <div class="top"><span>Toplam</span><b>${tl(f.T)} ₺</b></div>
+    <div class="odeme">${esc(ODEME[f.o] || '')} ile ödendi</div>
+    <div class="cizgi"></div>
+    <div class="adres">📍 ${esc(dk.adres)}</div>
+    <div class="tes">Teşekkür ederiz, yine bekleriz 🧡</div>
+  </div>
+  <div class="btns"><button class="g" onclick="print()">⬇ PDF olarak kaydet</button><button id="pay">Paylaş</button></div>
+  <p class="not">Bu sayfayı yer imlerine ekleyebilir ya da ekran görüntüsü alarak saklayabilirsiniz.</p>`;
+  document.getElementById('pay').onclick = () => {
+    if (navigator.share) navigator.share({ title: 'Şehri Sabun fişi', url: location.href }).catch(() => {});
+    else { navigator.clipboard && navigator.clipboard.writeText(location.href); alert('Fiş linki kopyalandı'); }
+  };
+}
+</script>
+</body>
+</html>
