@@ -105,9 +105,40 @@ addEventListener('message', e => {
   }
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
   if (d.kasa === 'tara') taramaBaslat();
+  if (d.kasa === 'sesDinle') sesDinle(String(d.dil || 'tr-TR').slice(0, 8));
+  if (d.kasa === 'sesDur') { try { sesRec && sesRec.stop() } catch (_) {} }
+  if (d.kasa === 'sesOku') sesOku(String(d.metin || '').slice(0, 600), String(d.dil || 'tr-TR').slice(0, 8));
   if (d.kasa === 'bildirimSor') bildirimDurum();
   if (d.kasa === 'bildirimAc') { bekleyenIsim = String(d.isim || '').slice(0, 30); document.getElementById('bildirimSayfa').style.display = 'flex'; }
 });
+
+// ===== Ses: dinle (konuşmayı yazıya çevir) ve sesli oku =====
+let sesRec = null;
+function sesDinle(dil) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { gonder({ kasa: 'sesSonuc', hata: 'yok' }); return; }
+  try { sesRec && sesRec.abort() } catch (_) {}
+  const r = new SR(); sesRec = r;
+  r.lang = dil; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  r.onresult = ev => {
+    let t = '';
+    for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+    gonder({ kasa: 'sesSonuc', metin: t });
+  };
+  r.onerror = ev => { if (sesRec === r) { sesRec = null; gonder({ kasa: 'sesSonuc', hata: (ev && ev.error) || 'hata' }); } };
+  r.onend = () => { if (sesRec === r) { sesRec = null; gonder({ kasa: 'sesBitti' }); } };
+  try { r.start(); } catch (_) { sesRec = null; gonder({ kasa: 'sesSonuc', hata: 'hata' }); }
+}
+function sesOku(metin, dil) {
+  try {
+    const s = window.speechSynthesis; if (!s || !metin) return;
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(metin); u.lang = dil; u.rate = 0.95;
+    const v = (s.getVoices() || []).find(x => x.lang && x.lang.toLowerCase().indexOf(dil.slice(0, 2).toLowerCase()) === 0);
+    if (v) u.voice = v;
+    s.speak(u);
+  } catch (_) {}
+}
 
 // ===== Barkod okuyucu =====
 let akis = null, dongu = null, zx = null, bitti = true;
