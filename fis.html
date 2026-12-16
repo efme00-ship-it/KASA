@@ -47,7 +47,11 @@ const ADRES = {
   E: { ad: 'Şehri Sabun Eskidji Bazaar', adres: 'Eskidji Bazaar AVM, C Katı, No: CK-0025' },
   K: { ad: 'Şehri Sabun Kapalı Çarşı', adres: 'Kapalı Çarşı' }
 };
-const ODEME = { nakit: 'Nakit', kart: 'Kart', havale: 'IBAN' };
+const DIL = {
+  tr: { ara: 'Ara toplam', ind: 'İndirim', top: 'Toplam', od: { nakit: 'Nakit', kart: 'Kart', havale: 'IBAN' }, ile: o => o + ' ile ödendi', tes: 'Teşekkür ederiz, yine bekleriz 🧡', pdf: '⬇ PDF olarak kaydet', pay: 'Paylaş', not: 'Bu sayfayı yer imlerine ekleyebilir ya da ekran görüntüsü alarak saklayabilirsiniz.', kop: 'Fiş linki kopyalandı', yok: 'Fiş bulunamadı.<br>QR kodu tekrar okutmayı deneyin.', baslik: 'fişi' },
+  en: { ara: 'Subtotal', ind: 'Discount', top: 'Total', od: { nakit: 'Cash', kart: 'Card', havale: 'Bank transfer' }, ile: o => 'Paid by ' + o.toLowerCase(), tes: 'Thank you, hope to see you again 🧡', pdf: '⬇ Save as PDF', pay: 'Share', not: 'You can bookmark this page or take a screenshot to keep your receipt.', kop: 'Receipt link copied', yok: 'Receipt not found.<br>Please scan the QR code again.', baslik: 'receipt' },
+  ar: { ara: 'المجموع الفرعي', ind: 'خصم', top: 'المجموع', od: { nakit: 'نقدًا', kart: 'بطاقة', havale: 'تحويل بنكي' }, ile: o => 'طريقة الدفع: ' + o, tes: 'شكرًا لكم، نتمنى رؤيتكم مجددًا 🧡', pdf: '⬇ حفظ كملف PDF', pay: 'مشاركة', not: 'يمكنك حفظ هذه الصفحة في المفضلة أو أخذ لقطة شاشة للاحتفاظ بالإيصال.', kop: 'تم نسخ رابط الإيصال', yok: 'لم يتم العثور على الإيصال.<br>يرجى مسح رمز QR مرة أخرى.', baslik: 'إيصال' }
+};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tl = n => (Math.round(Number(n) * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 const pad = n => String(n).padStart(2, '0');
@@ -57,29 +61,31 @@ function coz(h) {
 }
 let f = null;
 try { f = coz(location.hash.slice(1)); } catch (e) {}
+const L = DIL[f && f.l] || DIL.tr;
+if (f && f.l === 'ar') { document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar'; } else if (f && f.l === 'en') document.documentElement.lang = 'en';
 if (!f || !Array.isArray(f.k)) {
-  document.getElementById('m').innerHTML = '<div class="hata">Fiş bulunamadı.<br>QR kodu tekrar okutmayı deneyin.</div>';
+  document.getElementById('m').innerHTML = '<div class="hata">' + L.yok + '</div>';
 } else {
-  const d = new Date(f.z), dk = ADRES[f.d] || ADRES.E;
+  const d = new Date(f.z), dk = ADRES[f.d] || ADRES.E, mk = String(f.mk || 'Şehri Sabun').trim().split(/\s+/);
   document.getElementById('m').innerHTML = `<div class="fis" id="fis">
-    <div class="marka">Şehri <b>Sabun</b></div>
+    <div class="marka">${esc(mk[0])}${mk.length > 1 ? ' <b>' + esc(mk.slice(1).join(' ')) + '</b>' : ''}</div>
     <div class="dk">${esc(dk.ad.replace('Şehri Sabun ', ''))}</div>
     <div class="tarih">${d.getDate()}.${pad(d.getMonth() + 1)}.${d.getFullYear()} · ${pad(d.getHours())}:${pad(d.getMinutes())}</div>
     <div class="cizgi"></div>
     ${f.k.map(k => `<div class="kalem"><span class="ad">${esc(k[0])}<small>${k[1] ? k[1] + ' ml' : ''}${k[2] > 1 ? (k[1] ? ' · ' : '') + k[2] + ' × ' + tl(k[3]) + ' ₺' : ''}</small></span><span class="t">${tl(k[3] * k[2])} ₺</span></div>`).join('')}
     <div class="cizgi"></div>
-    ${f.i ? `<div class="satir"><span>Ara toplam</span><span>${tl(f.a)} ₺</span></div><div class="satir ind"><span>İndirim</span><span>−${tl(f.i)} ₺</span></div>` : ''}
-    <div class="top"><span>Toplam</span><b>${tl(f.T)} ₺</b></div>
-    <div class="odeme">${esc(ODEME[f.o] || '')} ile ödendi</div>
+    ${f.i ? `<div class="satir"><span>${esc(L.ara)}</span><span>${tl(f.a)} ₺</span></div><div class="satir ind"><span>${esc(L.ind)}</span><span>−${tl(f.i)} ₺</span></div>` : ''}
+    <div class="top"><span>${esc(L.top)}</span><b>${tl(f.T)} ₺</b></div>
+    <div class="odeme">${esc(L.ile(L.od[f.o] || ''))}</div>
     <div class="cizgi"></div>
-    <div class="adres">📍 ${esc(dk.adres)}</div>
-    <div class="tes">Teşekkür ederiz, yine bekleriz 🧡</div>
+    <div class="adres">📍 ${esc(f.ar || dk.adres)}</div>
+    <div class="tes">${esc(L.tes)}</div>${f.nt ? `<div class="adres" style="margin-top:6px">${esc(f.nt)}</div>` : ''}
   </div>
-  <div class="btns"><button class="g" onclick="print()">⬇ PDF olarak kaydet</button><button id="pay">Paylaş</button></div>
-  <p class="not">Bu sayfayı yer imlerine ekleyebilir ya da ekran görüntüsü alarak saklayabilirsiniz.</p>`;
+  <div class="btns"><button class="g" onclick="print()">${esc(L.pdf)}</button><button id="pay">${esc(L.pay)}</button></div>
+  <p class="not">${esc(L.not)}</p>`;
   document.getElementById('pay').onclick = () => {
-    if (navigator.share) navigator.share({ title: 'Şehri Sabun fişi', url: location.href }).catch(() => {});
-    else { navigator.clipboard && navigator.clipboard.writeText(location.href); alert('Fiş linki kopyalandı'); }
+    if (navigator.share) navigator.share({ title: mk.join(' ') + ' ' + L.baslik, url: location.href }).catch(() => {});
+    else { navigator.clipboard && navigator.clipboard.writeText(location.href); alert(L.kop); }
   };
 }
 </script>
