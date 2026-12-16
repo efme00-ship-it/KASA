@@ -116,15 +116,21 @@ async function taramaBaslat() {
   document.getElementById('tYazi').textContent = 'Barkodu çerçeveye tut';
   document.getElementById('tarayici').style.display = 'block';
   const bul = kod => { try { navigator.vibrate && navigator.vibrate([30, 40, 30]) } catch (_) {} taramaBitir({ kod: String(kod) }); };
+  // Kare kod (QR) okunursa yok say, çizgili barkodu beklemeye devam et
+  let uyari = 0;
+  const kareMi = k => { k = String(k || ''); return /:\/\/|\s|^www\./i.test(k) || k.length > 40; };
+  const kareUyar = () => { if (Date.now() - uyari < 1500) return; uyari = Date.now(); document.getElementById('tYazi').textContent = 'Bu kare kod 🙂 Alttaki çizgili barkodu tut'; };
   try {
     if ('BarcodeDetector' in window) {
       akis = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
       if (bitti) { akis.getTracks().forEach(t => t.stop()); return; }
       vid.srcObject = akis; await vid.play();
-      const det = new BarcodeDetector();
+      let det;
+      try { const des = await BarcodeDetector.getSupportedFormats(); const cz = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar'].filter(f => des.indexOf(f) >= 0); det = cz.length ? new BarcodeDetector({ formats: cz }) : new BarcodeDetector(); } catch (_) { det = new BarcodeDetector(); }
       const bak = async () => {
         if (bitti) return;
-        try { const r = await det.detect(vid); if (r && r[0] && r[0].rawValue) return bul(r[0].rawValue); } catch (_) {}
+        try { const r = await det.detect(vid) || []; const iyi = r.find(x => x.rawValue && !/qr|matrix|aztec|pdf/i.test(x.format || '') && !kareMi(x.rawValue));
+          if (iyi) return bul(iyi.rawValue); if (r.length) kareUyar(); } catch (_) {}
         dongu = setTimeout(bak, 120);
       };
       bak();
@@ -132,7 +138,10 @@ async function taramaBaslat() {
       await zxingYukle();
       if (bitti) return;
       const okuyucu = new ZXingBrowser.BrowserMultiFormatReader();
-      zx = await okuyucu.decodeFromConstraints({ video: { facingMode: 'environment' } }, vid, (sonuc) => { if (sonuc && !bitti) bul(sonuc.getText()); });
+      // ZXing biçimleri: 0 Aztec, 5 DataMatrix, 9 MaxiCode, 10 PDF417, 11 QR → yok say
+      zx = await okuyucu.decodeFromConstraints({ video: { facingMode: 'environment' } }, vid, (sonuc) => { if (!sonuc || bitti) return;
+        const t = sonuc.getText(), f = sonuc.getBarcodeFormat ? sonuc.getBarcodeFormat() : -1;
+        if ([0, 5, 9, 10, 11].indexOf(f) >= 0 || kareMi(t)) return kareUyar(); bul(t); });
     }
   } catch (e) {
     document.getElementById('tYazi').textContent = 'Kamera açılamadı. Ayarlardan kamera iznini ver ya da rakamları elle yaz.';
