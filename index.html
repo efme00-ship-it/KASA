@@ -35,6 +35,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(sa
 #bildirimSayfa button{min-height:52px;border:0;border-radius:16px;font:700 16px system-ui;color:#fff;background:#ff5a00}
 #bildirimSayfa button.g{background:rgba(255,255,255,.1);font-weight:600}
 html.acik,html.acik body,html.acik iframe{background:#f6f5f1;color:#1f1e1c}
+html.duet,html.duet body,html.duet iframe{background:#262624;color:#f5f4ef}
 html.acik #bildirimSayfa{background:rgba(31,30,28,.32)}
 html.acik #bildirimSayfa .kutu{background:#fff;border-color:rgba(31,30,28,.12)}
 html.acik #bildirimSayfa p{color:#6b6a65}
@@ -99,9 +100,10 @@ const gonder = m => { if (icPencere && icKaynak) icPencere.postMessage(m, icKayn
 const ayarAl = () => { try { return JSON.parse(localStorage.getItem('kasa-ayar') || '{}') } catch (_) { return {} } };
 // Açık / koyu tema: üst şerit ve arka plan da uygulamayla aynı renkte olsun
 function modUygula() {
-  const acik = ayarAl()['kasa-mod'] === 'acik';
+  const m = ayarAl()['kasa-mod'], acik = m === 'acik', duet = m === 'duet';
   document.documentElement.classList.toggle('acik', acik);
-  try { document.querySelector('meta[name=theme-color]').content = acik ? '#f6f5f1' : '#0d0d10'; } catch (_) {}
+  document.documentElement.classList.toggle('duet', duet);
+  try { document.querySelector('meta[name=theme-color]').content = acik ? '#f6f5f1' : duet ? '#262624' : '#0d0d10'; } catch (_) {}
 }
 modUygula();
 
@@ -110,11 +112,16 @@ addEventListener('message', e => {
   if (!/\.googleusercontent\.com$/.test(ad)) return;
   const d = e.data || {};
   icKaynak = e.origin; icPencere = e.source;
-  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 3 }, e.origin);
+  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 4 }, e.origin);
   if (d.kasa === 'al') paylasSoz.then(() => { if (bekleyenPaylas) { e.source.postMessage({ kasa: 'paylas', dosyalar: bekleyenPaylas }, e.origin); bekleyenPaylas = null; } });
   if (d.kasa === 'yaz' && /^kasa-[a-z]+$/.test(d.k) && typeof d.v === 'string' && d.v.length < 200000) {
     const v = ayarAl(); v[d.k] = d.v; try { localStorage.setItem('kasa-ayar', JSON.stringify(v)) } catch (_) {}
     if (d.k === 'kasa-mod') modUygula();
+  }
+  // Kamera uygulamasını aç (Hik-Connect vb.): yüklüyse direkt açılır, değilse Play Store sayfası
+  if (d.kasa === 'uygAc' && typeof d.url === 'string' && d.url.length < 400 &&
+      (/^intent:\/\/#Intent;[\w.=;]+;end$/.test(d.url) || /^market:\/\/(details|search)\?[\w.=&%-]+$/.test(d.url))) {
+    try { location.href = d.url; } catch (_) {}
   }
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
   if (d.kasa === 'tara') { taramaBaslat(); geriEkle('tara'); }
