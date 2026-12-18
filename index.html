@@ -98,18 +98,24 @@ addEventListener('message', e => {
   if (!/\.googleusercontent\.com$/.test(ad)) return;
   const d = e.data || {};
   icKaynak = e.origin; icPencere = e.source;
-  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 2 }, e.origin);
+  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 3 }, e.origin);
   if (d.kasa === 'al') paylasSoz.then(() => { if (bekleyenPaylas) { e.source.postMessage({ kasa: 'paylas', dosyalar: bekleyenPaylas }, e.origin); bekleyenPaylas = null; } });
   if (d.kasa === 'yaz' && /^kasa-[a-z]+$/.test(d.k) && typeof d.v === 'string' && d.v.length < 200000) {
     const v = ayarAl(); v[d.k] = d.v; try { localStorage.setItem('kasa-ayar', JSON.stringify(v)) } catch (_) {}
   }
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
-  if (d.kasa === 'tara') taramaBaslat();
+  if (d.kasa === 'tara') { taramaBaslat(); geriEkle('tara'); }
   if (d.kasa === 'sesDinle') sesDinle(String(d.dil || 'tr-TR').slice(0, 8));
   if (d.kasa === 'sesDur') { try { sesRec && sesRec.stop() } catch (_) {} }
   if (d.kasa === 'sesOku') sesOku(String(d.metin || '').slice(0, 600), String(d.dil || 'tr-TR').slice(0, 8));
   if (d.kasa === 'bildirimSor') bildirimDurum();
-  if (d.kasa === 'bildirimAc') { bekleyenIsim = String(d.isim || '').slice(0, 30); document.getElementById('bildirimSayfa').style.display = 'flex'; }
+  if (d.kasa === 'kimlik') { benIsim = String(d.isim || '').trim().slice(0, 30); benEfe = !!d.efe; etiketle(); }
+  if (d.kasa === 'bildirimAc') {
+    bekleyenIsim = String(d.isim || '').slice(0, 30); if (bekleyenIsim) benIsim = bekleyenIsim;
+    let izinVar = false; try { izinVar = Notification.permission === 'granted'; } catch (_) {}
+    if (izinVar) yenidenBagla();   // izin zaten var: pencere açmadan aboneliği ve etiketleri tazele
+    else { document.getElementById('bildirimSayfa').style.display = 'flex'; geriEkle('bildirim'); }
+  }
 });
 
 // ===== Ses: dinle (konuşmayı yazıya çevir) ve sesli oku =====
@@ -150,6 +156,7 @@ function taramaBitir(sonuc) {
   if (akis) { akis.getTracks().forEach(t => t.stop()); akis = null; }
   vid.srcObject = null;
   document.getElementById('tarayici').style.display = 'none';
+  geriSil('tara');
   gonder(Object.assign({ kasa: 'barkod' }, sonuc));
 }
 function zxingYukle() {
@@ -200,46 +207,90 @@ document.getElementById('tKapat').onclick = () => taramaBitir({});
 document.getElementById('tElle').onclick = () => taramaBitir({ elle: true });
 
 // ===== Bildirimler (OneSignal) =====
-let bekleyenIsim = '', osHazir = null;
+// Etiketler (isim, rol) her açılışta ve izin değişince yeniden yazılır. iPhone'da ilk izinde
+// etiket yazılmadan kalabiliyordu; o telefon bu yüzden hiç bildirim alamıyordu.
+let bekleyenIsim = '', benIsim = '', benEfe = false, osHazir = null, osObj = null;
 const osSoz = new Promise(r => { osHazir = r; });
 window.OneSignalDeferred = window.OneSignalDeferred || [];
 OneSignalDeferred.push(async function (OneSignal) {
   await OneSignal.init({ appId: 'efd77815-9243-4c05-8054-e5472fc5ecc8',
     serviceWorkerPath: '/KASA/push/OneSignalSDKWorker.js', serviceWorkerParam: { scope: '/KASA/push/' } });
-  osHazir(OneSignal);
-  bildirimDurum();
+  osObj = OneSignal; osHazir(OneSignal);
+  try { OneSignal.Notifications.addEventListener('permissionChange', () => { etiketle(); bildirimDurum(); }); } catch (_) {}
+  try { OneSignal.User.PushSubscription.addEventListener('change', () => { etiketle(); bildirimDurum(); }); } catch (_) {}
+  etiketle(); bildirimDurum();
   if (location.hash === '#bildirim') {   // sadece Efe'nin telefonu için: rol = efe
     const b = document.createElement('button');
     b.textContent = '🔔 Bu telefona bildirim gelsin (Efe)';
     b.style.cssText = 'position:fixed;left:16px;right:16px;bottom:24px;z-index:20;min-height:56px;border:0;border-radius:16px;background:#ff5a00;color:#fff;font:700 17px system-ui';
     b.onclick = async () => {
+      await izinIste();
       await OneSignal.User.PushSubscription.optIn();
-      if (OneSignal.Notifications.permission) { OneSignal.User.addTags({ rol: 'efe', isim: 'efe' }); b.textContent = '✓ Bildirimler açık'; bildirimDurum(); }
+      if (izinVarMi()) { OneSignal.User.addTags({ rol: 'efe', isim: 'efe' }); b.textContent = '✓ Bildirimler açık'; bildirimDurum(); }
     };
     document.body.appendChild(b);
   }
 });
-async function bildirimDurum() {
-  const destek = 'Notification' in window && 'serviceWorker' in navigator;
-  let izin = false;
-  try { izin = Notification.permission === 'granted'; } catch (_) {}
-  gonder({ kasa: 'bildirimDurum', destek, izin });
+const izinVarMi = () => { try { return Notification.permission === 'granted'; } catch (_) { return false; } };
+// iPhone: izin penceresi dokunmanın içinde hemen açılmalı, araya bekleme girerse açılmıyor
+function izinIste() {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'default') return Promise.resolve();
+    return new Promise(ok => { let bitti = false; const son = () => { if (!bitti) { bitti = true; ok(); } };
+      const r = Notification.requestPermission(son); if (r && r.then) r.then(son, son); });
+  } catch (_) { return Promise.resolve(); }
 }
-document.getElementById('bEvet').onclick = async () => {
-  const s = document.getElementById('bildirimSayfa');
+async function etiketle(zorla) {
+  const OS = osObj; if (!OS || !benIsim || !izinVarMi()) return;
+  const isim = benIsim.toLocaleLowerCase('tr'), rol = benEfe ? 'efe' : 'ekip';
+  try {
+    const t = (await OS.User.getTags()) || {};
+    if (zorla || t.isim !== isim || t.rol !== rol) await OS.User.addTags({ rol, isim });
+  } catch (_) {}
+}
+async function yenidenBagla() {
   try {
     const OneSignal = await Promise.race([osSoz, new Promise((_, r) => setTimeout(r, 8000))]);
     await OneSignal.User.PushSubscription.optIn();
-    if (OneSignal.Notifications.permission) {
-      const tags = await OneSignal.User.getTags();
-      if (!tags || tags.rol !== 'efe') OneSignal.User.addTag('rol', 'ekip');
-      if (bekleyenIsim) OneSignal.User.addTag('isim', bekleyenIsim.toLocaleLowerCase('tr'));
+    await etiketle(true);
+  } catch (_) {}
+  setTimeout(bildirimDurum, 1500); bildirimDurum();
+}
+async function bildirimDurum() {
+  const destek = 'Notification' in window && 'serviceWorker' in navigator;
+  const d = { kasa: 'bildirimDurum', destek, izin: izinVarMi(), os: !!osObj, abone: false, etiket: '', rol: '' };
+  try {
+    if (osObj) {
+      const ps = osObj.User.PushSubscription, t = (await osObj.User.getTags()) || {};
+      d.abone = !!(ps.optedIn && ps.id); d.etiket = t.isim || ''; d.rol = t.rol || '';
     }
   } catch (_) {}
-  s.style.display = 'none';
-  bildirimDurum();
+  d.ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  try { d.anaEkran = !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches); } catch (_) {}
+  gonder(d);
+}
+document.getElementById('bEvet').onclick = () => {
+  const izin = izinIste();   // dokunur dokunmaz (iPhone için şart)
+  (async () => {
+    try { await izin; } catch (_) {}
+    if (bekleyenIsim) benIsim = bekleyenIsim;
+    await yenidenBagla();
+    document.getElementById('bildirimSayfa').style.display = 'none'; geriSil('bildirim');
+  })();
 };
-document.getElementById('bHayir').onclick = () => { document.getElementById('bildirimSayfa').style.display = 'none'; };
+document.getElementById('bHayir').onclick = () => { document.getElementById('bildirimSayfa').style.display = 'none'; geriSil('bildirim'); };
+
+// ===== Geri tuşu: barkod okuyucu ve bildirim penceresi açıkken önce onları kapat =====
+const geriAcik = [];
+function geriEkle(ad) { if (geriAcik.indexOf(ad) >= 0) return; geriAcik.push(ad); try { history.pushState({ kasaUst: ad }, ''); } catch (_) {} }
+let geriSus = 0;
+function geriSil(ad) { const i = geriAcik.indexOf(ad); if (i < 0) return; geriAcik.splice(i, 1); geriSus++; try { history.back(); } catch (_) { geriSus--; } }
+addEventListener('popstate', () => {
+  if (geriSus > 0) { geriSus--; return; }
+  const ad = geriAcik.pop(); if (!ad) return;
+  if (ad === 'tara') { const i = geriAcik.length; taramaBitir({}); geriAcik.length = i; }
+  if (ad === 'bildirim') document.getElementById('bildirimSayfa').style.display = 'none';
+});
 </script>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </body>
