@@ -34,6 +34,11 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(sa
 #bildirimSayfa p{margin:0;color:#a3a6ae;font-size:14px}
 #bildirimSayfa button{min-height:52px;border:0;border-radius:16px;font:700 16px system-ui;color:#fff;background:#ff5a00}
 #bildirimSayfa button.g{background:rgba(255,255,255,.1);font-weight:600}
+html.acik,html.acik body,html.acik iframe{background:#f6f5f1;color:#1f1e1c}
+html.acik #bildirimSayfa{background:rgba(31,30,28,.32)}
+html.acik #bildirimSayfa .kutu{background:#fff;border-color:rgba(31,30,28,.12)}
+html.acik #bildirimSayfa p{color:#6b6a65}
+html.acik #bildirimSayfa button.g{background:rgba(31,30,28,.06);color:#1f1e1c}
 </style>
 </head>
 <body>
@@ -92,6 +97,13 @@ const paylasSoz = (async () => {
 let icKaynak = null, icPencere = null;
 const gonder = m => { if (icPencere && icKaynak) icPencere.postMessage(m, icKaynak); };
 const ayarAl = () => { try { return JSON.parse(localStorage.getItem('kasa-ayar') || '{}') } catch (_) { return {} } };
+// Açık / koyu tema: üst şerit ve arka plan da uygulamayla aynı renkte olsun
+function modUygula() {
+  const acik = ayarAl()['kasa-mod'] === 'acik';
+  document.documentElement.classList.toggle('acik', acik);
+  try { document.querySelector('meta[name=theme-color]').content = acik ? '#f6f5f1' : '#0d0d10'; } catch (_) {}
+}
+modUygula();
 
 addEventListener('message', e => {
   let ad = ''; try { ad = new URL(e.origin).hostname } catch (_) {}
@@ -102,6 +114,7 @@ addEventListener('message', e => {
   if (d.kasa === 'al') paylasSoz.then(() => { if (bekleyenPaylas) { e.source.postMessage({ kasa: 'paylas', dosyalar: bekleyenPaylas }, e.origin); bekleyenPaylas = null; } });
   if (d.kasa === 'yaz' && /^kasa-[a-z]+$/.test(d.k) && typeof d.v === 'string' && d.v.length < 200000) {
     const v = ayarAl(); v[d.k] = d.v; try { localStorage.setItem('kasa-ayar', JSON.stringify(v)) } catch (_) {}
+    if (d.k === 'kasa-mod') modUygula();
   }
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
   if (d.kasa === 'tara') { taramaBaslat(); geriEkle('tara'); }
