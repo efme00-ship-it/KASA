@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Kasa Defteri</title>
-<meta name="theme-color" content="#0d0d10">
+<title>&#8203;</title>
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -13,10 +13,16 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-html,body{margin:0;height:100%;background:#0d0d10;overflow:hidden;font:16px system-ui,sans-serif;color:#f3f3f5}
-iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#0d0d10}
-#bekle{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#bbb;text-align:center;padding:24px}
-#bekle img{width:96px;height:96px;border-radius:22px}
+html,body{margin:0;height:100%;background:#fff;overflow:hidden;font:16px ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;color:#1f1e1c}
+html.koyu,html.koyu body,html.koyu iframe{background:#0d0d10;color:#f3f3f5}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#fff}
+#yok{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;background:inherit}
+#yok .k{max-width:300px;display:grid;gap:10px;justify-items:center;animation:yokG .4s cubic-bezier(.2,1.2,.4,1)}
+#yok svg{width:72px;height:72px;opacity:.55;margin-bottom:4px}
+#yok h2{margin:0;font-size:19px;font-weight:600}#yok p{margin:0;font-size:15px;opacity:.65;line-height:1.4}
+#yok button{margin-top:8px;min-height:48px;padding:0 28px;border:0;border-radius:24px;font:600 16px inherit;font-family:inherit;background:currentColor;cursor:pointer}
+#yok button span{color:#fff}html.koyu #yok button span{color:#0d0d10}html.acik #yok button span{color:#f6f5f1}html.duet #yok button span{color:#262624}
+@keyframes yokG{from{opacity:0;transform:translateY(8px)}}
 .ust{position:fixed;inset:0;z-index:10;display:none}
 #tarayici{background:#000}
 #tarayici video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -43,7 +49,12 @@ html.acik #bildirimSayfa button.g{background:rgba(31,30,28,.06);color:#1f1e1c}
 </style>
 </head>
 <body>
-<div id="bekle"><img src="icon-192.png" alt=""><span id="yazi">Kasa Defteri açılıyor…</span></div>
+<div id="yok"><div class="k">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".6" fill="currentColor"/><path d="M3 3l18 18"/></svg>
+  <h2>İnternet bağlantısı yok</h2>
+  <p>Bağlantı gelince kendiliğinden açılacak.</p>
+  <button id="yokB" type="button"><span>Tekrar dene</span></button>
+</div></div>
 
 <div class="ust" id="tarayici">
   <video id="vid" playsinline muted></video>
@@ -65,16 +76,22 @@ const LINK = 'https://script.google.com/macros/s/AKfycbyORGJquK7QZObAiooTBBBrKI3
 // ↑↑↑
 
 let cerceve = null;
-if (!LINK.startsWith('https://script.google.com/')) {
-  document.getElementById('yazi').textContent = 'index.html dosyasındaki LINK satırına Apps Script linkini yapıştırman gerekiyor.';
-} else {
+// Yeni telefon linki (?k=KOD) uygulamaya iletilir; tanınmayan telefon boş sayfa görür
+const KOD = (new URLSearchParams(location.search).get('k') || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 20);
+function cerceveAc() {
+  if (cerceve || !LINK.startsWith('https://script.google.com/')) return;
   cerceve = document.createElement('iframe');
-  cerceve.src = LINK;
-  cerceve.title = 'Kasa Defteri';
-  cerceve.allow = 'clipboard-write; camera';
-  cerceve.onload = () => { const b = document.getElementById('bekle'); if (b) b.remove(); };
+  cerceve.src = LINK + (KOD ? '?k=' + encodeURIComponent(KOD) : '');
+  cerceve.title = ' ';
+  cerceve.allow = 'clipboard-write; camera; microphone';
   document.body.appendChild(cerceve);
 }
+// İnternet yoksa sade bir ekran; internet gelince kendiliğinden açılır
+function yokGoster(v) { document.getElementById('yok').style.display = v ? 'flex' : 'none'; }
+function baglan() { if (navigator.onLine) { yokGoster(false); cerceveAc(); } else yokGoster(true); }
+document.getElementById('yokB').onclick = () => { if (navigator.onLine) { if (cerceve) location.reload(); else baglan(); } else { const b = document.getElementById('yokB'); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 260 }); } };
+addEventListener('online', () => { if (!cerceve) baglan(); else yokGoster(false); });
+baglan();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ===== Galeriden "Paylaş" ile gelen fotoğraflar =====
@@ -100,10 +117,11 @@ const gonder = m => { if (icPencere && icKaynak) icPencere.postMessage(m, icKayn
 const ayarAl = () => { try { return JSON.parse(localStorage.getItem('kasa-ayar') || '{}') } catch (_) { return {} } };
 // Açık / koyu tema: üst şerit ve arka plan da uygulamayla aynı renkte olsun
 function modUygula() {
-  const m = ayarAl()['kasa-mod'], acik = m === 'acik', duet = m === 'duet';
-  document.documentElement.classList.toggle('acik', acik);
-  document.documentElement.classList.toggle('duet', duet);
-  try { document.querySelector('meta[name=theme-color]').content = acik ? '#f6f5f1' : duet ? '#262624' : '#0d0d10'; } catch (_) {}
+  const a = ayarAl(), m = a['kasa-mod'], tanidik = !!a['kasa-pin'], acik = m === 'acik' || m === 'duetacik', duet = m === 'duet';
+  document.documentElement.classList.toggle('acik', tanidik && acik);
+  document.documentElement.classList.toggle('duet', tanidik && duet);
+  document.documentElement.classList.toggle('koyu', tanidik && !acik && !duet);
+  try { document.querySelector('meta[name=theme-color]').content = !tanidik ? '#ffffff' : m === 'duetacik' ? '#faf9f5' : acik ? '#f6f5f1' : duet ? '#262624' : '#0d0d10'; } catch (_) {}
 }
 modUygula();
 
@@ -112,17 +130,20 @@ addEventListener('message', e => {
   if (!/\.googleusercontent\.com$/.test(ad)) return;
   const d = e.data || {};
   icKaynak = e.origin; icPencere = e.source;
-  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 4 }, e.origin);
+  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 6, adres: location.origin + location.pathname }, e.origin);
   if (d.kasa === 'al') paylasSoz.then(() => { if (bekleyenPaylas) { e.source.postMessage({ kasa: 'paylas', dosyalar: bekleyenPaylas }, e.origin); bekleyenPaylas = null; } });
   if (d.kasa === 'yaz' && /^kasa-[a-z]+$/.test(d.k) && typeof d.v === 'string' && d.v.length < 200000) {
     const v = ayarAl(); v[d.k] = d.v; try { localStorage.setItem('kasa-ayar', JSON.stringify(v)) } catch (_) {}
-    if (d.k === 'kasa-mod') modUygula();
+    if (d.k === 'kasa-mod' || d.k === 'kasa-pin') modUygula();
   }
   // Kamera uygulamasını aç (Hik-Connect vb.): yüklüyse direkt açılır, değilse Play Store sayfası
   if (d.kasa === 'uygAc' && typeof d.url === 'string' && d.url.length < 400 &&
       (/^intent:\/\/#Intent;[\w.=;]+;end$/.test(d.url) || /^market:\/\/(details|search)\?[\w.=&%-]+$/.test(d.url))) {
     try { location.href = d.url; } catch (_) {}
   }
+  if (d.kasa === 'sesKayitBasla') sesKayitBasla();
+  if (d.kasa === 'sesKayitBitir') sesKayitBitir(false);
+  if (d.kasa === 'sesKayitIptal') sesKayitBitir(true);
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
   if (d.kasa === 'tara') { taramaBaslat(); geriEkle('tara'); }
   if (d.kasa === 'sesDinle') sesDinle(String(d.dil || 'tr-TR').slice(0, 8));
@@ -137,6 +158,31 @@ addEventListener('message', e => {
     else { document.getElementById('bildirimSayfa').style.display = 'flex'; geriEkle('bildirim'); }
   }
 });
+
+// ===== Sesli mesaj kaydı (uygulamanın kendi çerçevesi mikrofonu açamıyor, kaydı bu sayfa yapar) =====
+let skRec = null, skAkis = null, skParca = [], skBas = 0, skIptal = false, skTm = 0;
+async function sesKayitBasla() {
+  try {
+    if (skRec) return;
+    if (!navigator.mediaDevices || !window.MediaRecorder) { gonder({ kasa: 'sesKayit', hata: 'yok' }); return; }
+    skAkis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const tip = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (_) { return false; } }) || '';
+    skRec = new MediaRecorder(skAkis, tip ? { mimeType: tip, audioBitsPerSecond: 24000 } : undefined);
+    skParca = []; skIptal = false; skBas = Date.now();
+    skRec.ondataavailable = e => { if (e.data && e.data.size) skParca.push(e.data); };
+    skRec.onstop = () => {
+      const sure = Math.round((Date.now() - skBas) / 1000), tur = skRec ? (skRec.mimeType || 'audio/webm') : 'audio/webm';
+      try { skAkis && skAkis.getTracks().forEach(t => t.stop()); } catch (_) {}
+      skRec = null; skAkis = null; clearTimeout(skTm);
+      if (skIptal || sure < 1 || !skParca.length) { gonder({ kasa: 'sesKayit', iptal: true }); return; }
+      const fr = new FileReader(); fr.onload = () => gonder({ kasa: 'sesKayit', veri: fr.result, sure, tur }); fr.readAsDataURL(new Blob(skParca, { type: tur }));
+    };
+    skRec.start(250);
+    skTm = setTimeout(() => sesKayitBitir(false), 120000);   // en fazla 2 dakika
+    gonder({ kasa: 'sesKayit', basladi: true });
+  } catch (e) { skRec = null; try { skAkis && skAkis.getTracks().forEach(t => t.stop()); } catch (_) {} skAkis = null; gonder({ kasa: 'sesKayit', hata: (e && e.name) || 'hata' }); }
+}
+function sesKayitBitir(iptal) { if (!skRec) { gonder({ kasa: 'sesKayit', iptal: true }); return; } skIptal = !!iptal; try { skRec.stop(); } catch (_) {} }
 
 // ===== Ses: dinle (konuşmayı yazıya çevir) ve sesli oku =====
 let sesRec = null;
@@ -285,7 +331,7 @@ async function bildirimDurum() {
       d.abone = !!(ps.optedIn && ps.id); d.etiket = t.isim || ''; d.rol = t.rol || '';
     }
   } catch (_) {}
-  d.ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  d.ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   try { d.anaEkran = !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches); } catch (_) {}
   gonder(d);
 }
