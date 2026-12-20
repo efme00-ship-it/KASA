@@ -144,6 +144,7 @@ addEventListener('message', e => {
   if (d.kasa === 'sesKayitBasla') sesKayitBasla();
   if (d.kasa === 'sesKayitBitir') sesKayitBitir(false);
   if (d.kasa === 'sesKayitIptal') sesKayitBitir(true);
+  if (d.kasa === 'yenile') { try { location.reload(); } catch (_) {} }
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
   if (d.kasa === 'tara') { taramaBaslat(); geriEkle('tara'); }
   if (d.kasa === 'sesDinle') sesDinle(String(d.dil || 'tr-TR').slice(0, 8));
