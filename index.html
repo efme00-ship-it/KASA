@@ -22,6 +22,8 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;overscroll-behavio
 #yok h2{margin:0;font-size:19px;font-weight:600}#yok p{margin:0;font-size:15px;opacity:.65;line-height:1.4}
 #yok button{margin-top:8px;min-height:48px;padding:0 28px;border:0;border-radius:24px;font:600 16px inherit;font-family:inherit;background:currentColor;cursor:pointer}
 #yok button span{color:#fff}html.koyu #yok button span{color:#0d0d10}html.acik #yok button span{color:#f6f5f1}html.duet #yok button span{color:#262624}
+#acil{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;opacity:0;animation:acilD .8s linear infinite,acilG .3s .5s forwards;display:none}
+@keyframes acilD{to{transform:rotate(360deg)}}@keyframes acilG{to{opacity:.35}}
 @keyframes yokG{from{opacity:0;transform:translateY(8px)}}
 .ust{position:fixed;inset:0;z-index:10;display:none}
 #tarayici{background:#000}
@@ -49,6 +51,7 @@ html.acik #bildirimSayfa button.g{background:rgba(31,30,28,.06);color:#1f1e1c}
 </style>
 </head>
 <body>
+<div id="acil"></div>
 <div id="yok"><div class="k">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".6" fill="currentColor"/><path d="M3 3l18 18"/></svg>
   <h2>İnternet bağlantısı yok</h2>
@@ -74,6 +77,111 @@ html.acik #bildirimSayfa button.g{background:rgba(31,30,28,.06);color:#1f1e1c}
 // ↓↓↓ Apps Script'teki "Web uygulaması" linkini tırnakların içine yapıştır ↓↓↓
 const LINK = 'https://script.google.com/macros/s/AKfycbyORGJquK7QZObAiooTBBBrKI3fczxf0V6vTV40qX9vGncJvsvEl2iwBNHF1sD0-9AAAw/exec';
 // ↑↑↑
+const MUSTERI = '';   // müşteri kopyasında müşterinin kodu yazar, senin dükkanında boş kalır
+const SURUM = 7, EK = MUSTERI ? '-' + MUSTERI : '', ETIKET_ON = MUSTERI ? MUSTERI + ':' : '';
+
+// ===== Ayarlar: bu telefonda tek yerde durur, her yazışta baştan okunmaz =====
+const AYAR_K = 'kasa-ayar' + EK, HEMEN = { 'kasa-bekleyen': 1, 'kasa-pin': 1, 'kasa-onay': 1, 'kasa-isim': 1, 'kasa-cihaz': 1, 'kasa-kapi': 1 };
+const ayarOku = () => { try { return JSON.parse(localStorage.getItem(AYAR_K) || '{}') || {} } catch (_) { return {} } };
+let AYAR = ayarOku(), degisen = {}, ayarTm = 0;
+const ayarAl = () => AYAR;
+function ayarBas() {
+  clearTimeout(ayarTm); ayarTm = 0;
+  if (!Object.keys(degisen).length) return;
+  const v = Object.assign(ayarOku(), degisen); degisen = {}; AYAR = v;
+  // Yer dolarsa önce tekrar indirilebilen resimler bırakılır; şifre ve gönderilmemiş satışlar korunur
+  for (const at of [[], ['kasa-uek', 'kasa-profil', 'kasa-yanh'], ['kasa-not', 'kasa-izin', 'kasa-ayirt', 'kasa-skt']]) {
+    at.forEach(k => delete v[k]);
+    try { localStorage.setItem(AYAR_K, JSON.stringify(v)); return; } catch (_) {}
+  }
+}
+function ayarYaz(k, d) { AYAR[k] = d; degisen[k] = d; if (HEMEN[k]) ayarBas(); else if (!ayarTm) ayarTm = setTimeout(ayarBas, 300); }
+addEventListener('pagehide', ayarBas);
+document.addEventListener('visibilitychange', () => { if (document.hidden) ayarBas(); });
+
+// ===== Sunucuyla doğrudan konuşma (Google penceresinin açılmasını beklemeden) =====
+async function api(fn, a, no) {
+  const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 90000); let t;
+  try {
+    const c = await fetch(LINK, { method: 'POST', body: JSON.stringify({ tur: 'api', fn, a, i: no || '' }), credentials: 'omit', redirect: 'follow', signal: ab.signal });
+    t = await c.text();
+  } catch (_) { throw new Error('network: bağlantı kurulamadı'); }
+  finally { clearTimeout(tm); }
+  let j = null; try { j = JSON.parse(t); } catch (_) {}
+  if (j && j.ok === 1) return j.r;
+  if (j && j.ok === 0) throw new Error(j.hata || 'Error');
+  throw new Error(t.trim() === 'ok' ? 'ESKI_SUNUCU' : 'network: sunucu cevap vermedi');
+}
+const kimlik = () => (AYAR['kasa-pin'] || '') + '|' + (AYAR['kasa-cihaz'] || '') + '|' + encodeURIComponent(AYAR['kasa-isim'] || '');
+
+// ===== Uygulamanın kendisi bu telefonda saklanır; yeni sürümü arkada indirir =====
+function kasaDb() { return new Promise((ok, ol) => { try { const q = indexedDB.open('kasa-hizli' + EK, 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => ok(q.result); q.onerror = () => ol(q.error); } catch (e) { ol(e); } }); }
+const uiAl = () => new Promise(ok => { let b = false; const son = v => { if (!b) { b = true; ok(v); } }; setTimeout(() => son(null), 1200);
+  kasaDb().then(d => { const q = d.transaction('kv').objectStore('kv').get('ui'); q.onsuccess = () => son(q.result || null); q.onerror = () => son(null); }).catch(() => son(null)); });
+const uiYaz = v => kasaDb().then(d => new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, 'ui'); t.oncomplete = t.onerror = t.onabort = () => ok(); })).catch(() => {});
+const uiSil = () => kasaDb().then(d => new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete('ui'); t.oncomplete = t.onerror = t.onabort = () => ok(); })).catch(() => {});
+const veriSil = () => new Promise(ok => { setTimeout(ok, 1000); try { const q = indexedDB.open('kasa' + EK, 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = () => ok();
+  q.onsuccess = () => { try { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').delete('veri'); t.oncomplete = t.onerror = t.onabort = () => ok(); } catch (_) { ok(); } }; } catch (_) { ok(); } });
+const eskiSunucuMu = () => { try { return Date.now() - Number(localStorage.getItem('kasa-eskisunucu' + EK) || 0) < 864e5; } catch (_) { return false; } };
+const eskiSunucuYaz = v => { try { v ? localStorage.setItem('kasa-eskisunucu' + EK, String(Date.now())) : localStorage.removeItem('kasa-eskisunucu' + EK); } catch (_) {} };
+
+let hizli = false, cikiliyor = false;
+const acil = v => { document.getElementById('acil').style.display = v ? 'block' : 'none'; };
+// Uygulamayı aynı adreste açar ve google.script.run yerine doğrudan bağlantıyı koyar
+function hizliAc(html) {
+  hizli = true; acil(false); yokGoster(false);
+  cerceve = document.createElement('iframe'); cerceve.title = 'Kasa Defteri'; cerceve.allow = 'clipboard-write; camera; microphone';
+  window.__kasaKur = w => {
+    const zincir = (ok, ol) => new Proxy({}, { get: (_, f) => f === 'withSuccessHandler' ? x => zincir(x, ol) : f === 'withFailureHandler' ? x => zincir(ok, x) : (...a) => {
+      const no = w.KASA_ISTEK || ''; w.KASA_ISTEK = '';
+      api(String(f), a, no).then(s => { ok && ok(s); }, e => { if (/ESKI_SUNUCU/.test(e.message)) return eskiyeDon(); ol && ol(e); });
+    } });
+    w.google = { script: { run: zincir(), url: { getLocation: f => f({ parameter: {} }) } } };
+    w.KABUK_UST = { hizli: 1, kaynak: location.origin, veri: Object.assign({}, AYAR), surum: SURUM, kuyruk: [], adres: location.origin + location.pathname };
+    w.KABUK = { sil: uiSil };
+    w.KASA_HTML = html;
+  };
+  cerceve.onload = () => paylasGonder();
+  cerceve.src = 'uyg.html';
+  document.body.appendChild(cerceve);
+  icKaynak = location.origin; icPencere = cerceve.contentWindow; osYukleSonra();
+}
+// Sunucu eski sürümse (dağıtım geri alındıysa) eski yoldan devam eder
+async function eskiyeDon() { if (cikiliyor) return; cikiliyor = true; eskiSunucuYaz(true); await uiSil(); ayarBas(); location.reload(); }
+// Şifre değişti, telefon engellendi ya da onayı kaldırıldı: telefondaki kopyalar silinir, giriş ekranı açılır
+async function cikar(m) {
+  if (cikiliyor) return; cikiliyor = true;
+  if (/ENGEL/.test(m)) Object.keys(AYAR).forEach(k => { if (k !== 'kasa-cihaz' && k !== 'kasa-mod') ayarYaz(k, ''); });
+  ayarYaz('kasa-pin', ''); ayarYaz('kasa-onay', ''); ayarBas();
+  await Promise.all([uiSil(), veriSil()]); location.reload();
+}
+const ATAR = /GIRIS|ENGEL|KILIT|ONAY|^(Error: )?PIN/;
+function surumBak(h) {
+  api('arayuzGetir', [kimlik(), h]).then(r => { eskiSunucuYaz(false); if (r && r.html && r.h && r.h !== h) uiYaz({ h: r.h, html: r.html }).then(yeniSurum); })
+    .catch(e => { if (/ESKI_SUNUCU/.test(e.message)) eskiyeDon(); else if (ATAR.test(e.message)) cikar(e.message); });
+}
+function yeniSurum() {
+  if (document.getElementById('yeniB')) return;
+  const b = document.createElement('button'); b.id = 'yeniB'; b.textContent = 'Yeni sürüm hazır · dokun, aç';
+  b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9;border:0;border-radius:22px;min-height:44px;padding:0 18px;font:600 14px system-ui;background:#d97757;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3)';
+  b.onclick = () => { ayarBas(); location.reload(); }; document.body.appendChild(b);
+}
+async function ac() {
+  if (cerceve || ac.is) return; ac.is = true;
+  try {
+    if (AYAR['kasa-pin'] && AYAR['kasa-onay'] === '1' && AYAR['kasa-cihaz']) {
+      const c = await uiAl();
+      if (c && c.h && c.html) { hizliAc(c.html); setTimeout(surumBak, 2500, c.h); return; }
+      if (navigator.onLine && !eskiSunucuMu()) {
+        acil(true);
+        try { const r = await api('arayuzGetir', [kimlik(), '']); if (r && r.html) { eskiSunucuYaz(false); hizliAc(r.html); uiYaz({ h: r.h, html: r.html }); return; } }
+        catch (e) { if (/ESKI_SUNUCU/.test(e.message)) eskiSunucuYaz(true); }
+        acil(false);
+      }
+    }
+    if (navigator.onLine) { yokGoster(false); cerceveAc(); } else yokGoster(true);
+  } finally { ac.is = false; }
+}
 
 let cerceve = null;
 // Yeni telefon linki (?k=KOD) uygulamaya iletilir; tanınmayan telefon boş sayfa görür
@@ -84,14 +192,13 @@ function cerceveAc() {
   cerceve.src = LINK + (KOD ? '?k=' + encodeURIComponent(KOD) : '');
   cerceve.title = ' ';
   cerceve.allow = 'clipboard-write; camera; microphone';
-  document.body.appendChild(cerceve);
+  document.body.appendChild(cerceve); osYukleSonra();
 }
 // İnternet yoksa sade bir ekran; internet gelince kendiliğinden açılır
 function yokGoster(v) { document.getElementById('yok').style.display = v ? 'flex' : 'none'; }
-function baglan() { if (navigator.onLine) { yokGoster(false); cerceveAc(); } else yokGoster(true); }
+const baglan = () => ac();
 document.getElementById('yokB').onclick = () => { if (navigator.onLine) { if (cerceve) location.reload(); else baglan(); } else { const b = document.getElementById('yokB'); b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 260 }); } };
 addEventListener('online', () => { if (!cerceve) baglan(); else yokGoster(false); });
-baglan();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ===== Galeriden "Paylaş" ile gelen fotoğraflar =====
@@ -111,10 +218,11 @@ const paylasSoz = (async () => {
   } catch (_) {}
 })();
 
+const paylasGonder = () => paylasSoz.then(() => { if (bekleyenPaylas) { gonder({ kasa: 'paylas', dosyalar: bekleyenPaylas }); bekleyenPaylas = null; } });
+
 // ===== Uygulamayla konuşma (ayarlar, barkod, bildirim, titreşim) =====
 let icKaynak = null, icPencere = null;
 const gonder = m => { if (icPencere && icKaynak) icPencere.postMessage(m, icKaynak); };
-const ayarAl = () => { try { return JSON.parse(localStorage.getItem('kasa-ayar') || '{}') } catch (_) { return {} } };
 // Açık / koyu tema: üst şerit ve arka plan da uygulamayla aynı renkte olsun
 function modUygula() {
   const a = ayarAl(), m = a['kasa-mod'], tanidik = !!a['kasa-pin'], acik = m === 'acik' || m === 'duetacik', duet = m === 'duet';
@@ -125,15 +233,26 @@ function modUygula() {
 }
 modUygula();
 
-addEventListener('message', e => {
+// Yalnız bu sayfanın açtığı pencereden gelen mesaj dinlenir
+function bizden(e) {
+  if (!cerceve || !e.source) return false;
+  if (hizli) return e.origin === location.origin && e.source === cerceve.contentWindow;
   let ad = ''; try { ad = new URL(e.origin).hostname } catch (_) {}
-  if (!/\.googleusercontent\.com$/.test(ad)) return;
+  if (!/\.googleusercontent\.com$/.test(ad)) return false;
+  let w = e.source; for (let i = 0; i < 5; i++) { if (w === cerceve.contentWindow) return true; try { if (w === w.parent) return false; w = w.parent; } catch (_) { return false; } }
+  return false;
+}
+addEventListener('message', e => {
+  if (!bizden(e)) return;
   const d = e.data || {};
   icKaynak = e.origin; icPencere = e.source;
-  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: 6, adres: location.origin + location.pathname }, e.origin);
-  if (d.kasa === 'al') paylasSoz.then(() => { if (bekleyenPaylas) { e.source.postMessage({ kasa: 'paylas', dosyalar: bekleyenPaylas }, e.origin); bekleyenPaylas = null; } });
-  if (d.kasa === 'yaz' && /^kasa-[a-z]+$/.test(d.k) && typeof d.v === 'string' && d.v.length < 200000) {
-    const v = ayarAl(); v[d.k] = d.v; try { localStorage.setItem('kasa-ayar', JSON.stringify(v)) } catch (_) {}
+  if (d.kasa === 'al') e.source.postMessage({ kasa: 'veri', veri: ayarAl(), surum: SURUM, adres: location.origin + location.pathname }, e.origin);
+  if (d.kasa === 'al') paylasGonder();
+  // İlk giriş Google penceresinden yapıldı: uygulamayı sakla, sonraki açılışlar hızlı olsun
+  if (d.kasa === 'arayuz' && !hizli && typeof d.h === 'string' && typeof d.html === 'string' && d.html.length > 10000 && d.html.length < 4e6) { eskiSunucuYaz(false); uiYaz({ h: d.h, html: d.html }); }
+  if (d.kasa === 'girisGerek') cikar('GIRIS');
+  if (d.kasa === 'yaz' && /^kasa-[a-z]+$/.test(d.k) && typeof d.v === 'string' && d.v.length < 1500000) {
+    ayarYaz(d.k, d.v);
     if (d.k === 'kasa-mod' || d.k === 'kasa-pin') modUygula();
   }
   // Kamera uygulamasını aç (Hik-Connect vb.): yüklüyse direkt açılır, değilse Play Store sayfası
@@ -144,7 +263,7 @@ addEventListener('message', e => {
   if (d.kasa === 'sesKayitBasla') sesKayitBasla();
   if (d.kasa === 'sesKayitBitir') sesKayitBitir(false);
   if (d.kasa === 'sesKayitIptal') sesKayitBitir(true);
-  if (d.kasa === 'yenile') { try { location.reload(); } catch (_) {} }
+  if (d.kasa === 'yenile') { cikiliyor = true; ayarBas(); (AYAR['kasa-pin'] ? Promise.resolve() : Promise.all([uiSil(), veriSil()])).then(() => location.reload()); }
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
   if (d.kasa === 'tara') { taramaBaslat(); geriEkle('tara'); }
   if (d.kasa === 'sesDinle') sesDinle(String(d.dil || 'tr-TR').slice(0, 8));
@@ -154,6 +273,7 @@ addEventListener('message', e => {
   if (d.kasa === 'kimlik') { benIsim = String(d.isim || '').trim().slice(0, 30); benEfe = !!d.efe; etiketle(); }
   if (d.kasa === 'bildirimAc') {
     bekleyenIsim = String(d.isim || '').slice(0, 30); if (bekleyenIsim) benIsim = bekleyenIsim;
+    osYukle();
     let izinVar = false; try { izinVar = Notification.permission === 'granted'; } catch (_) {}
     if (izinVar) yenidenBagla();   // izin zaten var: pencere açmadan aboneliği ve etiketleri tazele
     else { document.getElementById('bildirimSayfa').style.display = 'flex'; geriEkle('bildirim'); }
@@ -279,21 +399,27 @@ document.getElementById('tElle').onclick = () => taramaBitir({ elle: true });
 let bekleyenIsim = '', benIsim = '', benEfe = false, osHazir = null, osObj = null;
 const osSoz = new Promise(r => { osHazir = r; });
 window.OneSignalDeferred = window.OneSignalDeferred || [];
+// Bildirim kütüphanesi uygulama açıldıktan sonra yüklenir, açılışı yavaşlatmaz
+function osYukle() { if (osYukle.v) return; osYukle.v = 1; const s = document.createElement('script'); s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; s.onerror = () => { osYukle.v = 0; setTimeout(osYukle, 30000); }; document.head.appendChild(s); }
+function osYukleSonra() { setTimeout(osYukle, hizli ? 2000 : 6000); }
+const SW_YOL = '/KASA/push/';
 OneSignalDeferred.push(async function (OneSignal) {
   await OneSignal.init({ appId: 'efd77815-9243-4c05-8054-e5472fc5ecc8',
-    serviceWorkerPath: '/KASA/push/OneSignalSDKWorker.js', serviceWorkerParam: { scope: '/KASA/push/' } });
+    serviceWorkerPath: SW_YOL + 'OneSignalSDKWorker.js', serviceWorkerParam: { scope: SW_YOL } });
   osObj = OneSignal; osHazir(OneSignal);
   try { OneSignal.Notifications.addEventListener('permissionChange', () => { etiketle(); bildirimDurum(); }); } catch (_) {}
   try { OneSignal.User.PushSubscription.addEventListener('change', () => { etiketle(); bildirimDurum(); }); } catch (_) {}
+  // İzin verilmiş ama kayıt düşmüşse (telefon değişimi, temizlik) her açılışta kendisi yeniden bağlanır
+  try { if (izinVarMi() && !(OneSignal.User.PushSubscription.optedIn && OneSignal.User.PushSubscription.id)) await OneSignal.User.PushSubscription.optIn(); } catch (_) {}
   etiketle(); bildirimDurum();
   if (location.hash === '#bildirim') {   // sadece Efe'nin telefonu için: rol = efe
     const b = document.createElement('button');
-    b.textContent = '🔔 Bu telefona bildirim gelsin (Efe)';
+    b.textContent = '🔔 Bu telefona bildirim gelsin';
     b.style.cssText = 'position:fixed;left:16px;right:16px;bottom:24px;z-index:20;min-height:56px;border:0;border-radius:16px;background:#ff5a00;color:#fff;font:700 17px system-ui';
     b.onclick = async () => {
       await izinIste();
       await OneSignal.User.PushSubscription.optIn();
-      if (izinVarMi()) { OneSignal.User.addTags({ rol: 'efe', isim: 'efe' }); b.textContent = '✓ Bildirimler açık'; bildirimDurum(); }
+      if (izinVarMi()) { OneSignal.User.addTags({ rol: ETIKET_ON + 'efe', isim: ETIKET_ON + (benIsim ? benIsim.toLocaleLowerCase('tr') : 'efe') }); b.textContent = '✓ Bildirimler açık'; bildirimDurum(); }
     };
     document.body.appendChild(b);
   }
@@ -309,7 +435,7 @@ function izinIste() {
 }
 async function etiketle(zorla) {
   const OS = osObj; if (!OS || !benIsim || !izinVarMi()) return;
-  const isim = benIsim.toLocaleLowerCase('tr'), rol = benEfe ? 'efe' : 'ekip';
+  const isim = ETIKET_ON + benIsim.toLocaleLowerCase('tr'), rol = ETIKET_ON + (benEfe ? 'efe' : 'ekip');
   try {
     const t = (await OS.User.getTags()) || {};
     if (zorla || t.isim !== isim || t.rol !== rol) await OS.User.addTags({ rol, isim });
@@ -325,7 +451,7 @@ async function yenidenBagla() {
 }
 async function bildirimDurum() {
   const destek = 'Notification' in window && 'serviceWorker' in navigator;
-  const d = { kasa: 'bildirimDurum', destek, izin: izinVarMi(), os: !!osObj, abone: false, etiket: '', rol: '' };
+  const d = { kasa: 'bildirimDurum', destek, izin: izinVarMi(), izinD: destek ? Notification.permission : 'yok', os: !!osObj, abone: false, etiket: '', rol: '' };
   try {
     if (osObj) {
       const ps = osObj.User.PushSubscription, t = (await osObj.User.getTags()) || {};
@@ -358,7 +484,9 @@ addEventListener('popstate', () => {
   if (ad === 'tara') { const i = geriAcik.length; taramaBitir({}); geriAcik.length = i; }
   if (ad === 'bildirim') document.getElementById('bildirimSayfa').style.display = 'none';
 });
+
+if (location.hash === '#bildirim') osYukle();
+baglan();
 </script>
-<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </body>
 </html>

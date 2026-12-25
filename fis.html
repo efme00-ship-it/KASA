@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Şehri Sabun · Fiş</title>
+<title>Fiş</title>
 <meta name="theme-color" content="#0d0d10">
 <link rel="icon" href="icon-192.png">
 <style>
@@ -66,7 +66,7 @@ if (f && f.l === 'ar') { document.documentElement.dir = 'rtl'; document.document
 if (!f || !Array.isArray(f.k)) {
   document.getElementById('m').innerHTML = '<div class="hata">' + L.yok + '</div>';
 } else {
-  const d = new Date(f.z), dk = ADRES[f.d] || ADRES.E, mk = String(f.mk || 'Şehri Sabun').trim().split(/\s+/);
+  const d = new Date(f.z), mk0 = String(f.mk || 'Şehri Sabun'), dk = mk0 !== 'Şehri Sabun' && f.dn ? { ad: String(f.dn), adres: '' } : ADRES[f.d] || ADRES.E, mk = mk0.trim().split(/\s+/);
   document.getElementById('m').innerHTML = `<div class="fis" id="fis">
     <div class="marka">${esc(mk[0])}${mk.length > 1 ? ' <b>' + esc(mk.slice(1).join(' ')) + '</b>' : ''}</div>
     <div class="dk">${esc(dk.ad.replace('Şehri Sabun ', ''))}</div>
@@ -78,7 +78,7 @@ if (!f || !Array.isArray(f.k)) {
     <div class="top"><span>${esc(L.top)}</span><b>${tl(f.T)} ₺</b></div>
     <div class="odeme">${esc(L.ile(L.od[f.o] || ''))}</div>
     <div class="cizgi"></div>
-    <div class="adres">📍 ${esc(f.ar || dk.adres)}</div>
+    ${f.ar || dk.adres ? `<div class="adres">📍 ${esc(f.ar || dk.adres)}</div>` : ''}
     <div class="tes">${esc(L.tes)}</div>${f.nt ? `<div class="adres" style="margin-top:6px">${esc(f.nt)}</div>` : ''}
   </div>
   <div class="btns"><button class="g" onclick="print()">${esc(L.pdf)}</button><button id="pay">${esc(L.pay)}</button></div>
