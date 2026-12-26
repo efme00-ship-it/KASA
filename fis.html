@@ -2,6 +2,9 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<!-- Sayfadaki koddan başka hiçbir kod çalışmaz. Alttaki script değişirse sha256 değeri de yenilenmeli. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xVvPkz0QmZwjwuMmSn5UL26KOxm/3RQH+NHA0DDVQIA='; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fiş</title>
 <meta name="theme-color" content="#0d0d10">
@@ -30,6 +33,7 @@ main{position:relative;max-width:460px;margin:0 auto;padding:28px 16px 40px}
 .top b{font-size:34px;color:#ff5a00;letter-spacing:-.02em}
 .odeme{text-align:right;color:#777;font-size:14px}
 .adres{text-align:center;color:#555;font-size:13px;margin-top:14px}
+.mali{text-align:center;color:#555;font-size:12px;margin-top:12px;border-top:1px solid #eee;padding-top:10px}
 .tes{text-align:center;font-size:17px;font-weight:600;margin-top:10px}
 .btns{display:flex;gap:8px;margin-top:16px}
 .btns button{flex:1;min-height:50px;border:0;border-radius:14px;font:700 15px system-ui,sans-serif;cursor:pointer;color:#fff;background:#ff5a00}
@@ -48,12 +52,14 @@ const ADRES = {
   K: { ad: 'Şehri Sabun Kapalı Çarşı', adres: 'Kapalı Çarşı' }
 };
 const DIL = {
-  tr: { ara: 'Ara toplam', ind: 'İndirim', top: 'Toplam', od: { nakit: 'Nakit', kart: 'Kart', havale: 'IBAN' }, ile: o => o + ' ile ödendi', tes: 'Teşekkür ederiz, yine bekleriz 🧡', pdf: '⬇ PDF olarak kaydet', pay: 'Paylaş', not: 'Bu sayfayı yer imlerine ekleyebilir ya da ekran görüntüsü alarak saklayabilirsiniz.', kop: 'Fiş linki kopyalandı', yok: 'Fiş bulunamadı.<br>QR kodu tekrar okutmayı deneyin.', baslik: 'fişi' },
-  en: { ara: 'Subtotal', ind: 'Discount', top: 'Total', od: { nakit: 'Cash', kart: 'Card', havale: 'Bank transfer' }, ile: o => 'Paid by ' + o.toLowerCase(), tes: 'Thank you, hope to see you again 🧡', pdf: '⬇ Save as PDF', pay: 'Share', not: 'You can bookmark this page or take a screenshot to keep your receipt.', kop: 'Receipt link copied', yok: 'Receipt not found.<br>Please scan the QR code again.', baslik: 'receipt' },
-  ar: { ara: 'المجموع الفرعي', ind: 'خصم', top: 'المجموع', od: { nakit: 'نقدًا', kart: 'بطاقة', havale: 'تحويل بنكي' }, ile: o => 'طريقة الدفع: ' + o, tes: 'شكرًا لكم، نتمنى رؤيتكم مجددًا 🧡', pdf: '⬇ حفظ كملف PDF', pay: 'مشاركة', not: 'يمكنك حفظ هذه الصفحة في المفضلة أو أخذ لقطة شاشة للاحتفاظ بالإيصال.', kop: 'تم نسخ رابط الإيصال', yok: 'لم يتم العثور على الإيصال.<br>يرجى مسح رمز QR مرة أخرى.', baslik: 'إيصال' }
+  tr: { mali: 'Bilgi fişidir, mali belge değildir.', ara: 'Ara toplam', ind: 'İndirim', top: 'Toplam', od: { nakit: 'Nakit', kart: 'Kart', havale: 'IBAN' }, ile: o => o + ' ile ödendi', tes: 'Teşekkür ederiz, yine bekleriz 🧡', pdf: '⬇ PDF olarak kaydet', pay: 'Paylaş', not: 'Bu sayfayı yer imlerine ekleyebilir ya da ekran görüntüsü alarak saklayabilirsiniz.', kop: 'Fiş linki kopyalandı', yok: 'Fiş bulunamadı.<br>QR kodu tekrar okutmayı deneyin.', baslik: 'fişi' },
+  en: { mali: 'For information only. This is not a fiscal receipt.', ara: 'Subtotal', ind: 'Discount', top: 'Total', od: { nakit: 'Cash', kart: 'Card', havale: 'Bank transfer' }, ile: o => 'Paid by ' + o.toLowerCase(), tes: 'Thank you, hope to see you again 🧡', pdf: '⬇ Save as PDF', pay: 'Share', not: 'You can bookmark this page or take a screenshot to keep your receipt.', kop: 'Receipt link copied', yok: 'Receipt not found.<br>Please scan the QR code again.', baslik: 'receipt' },
+  ar: { mali: 'للمعلومات فقط، وليست فاتورة ضريبية.', ara: 'المجموع الفرعي', ind: 'خصم', top: 'المجموع', od: { nakit: 'نقدًا', kart: 'بطاقة', havale: 'تحويل بنكي' }, ile: o => 'طريقة الدفع: ' + o, tes: 'شكرًا لكم، نتمنى رؤيتكم مجددًا 🧡', pdf: '⬇ حفظ كملف PDF', pay: 'مشاركة', not: 'يمكنك حفظ هذه الصفحة في المفضلة أو أخذ لقطة شاشة للاحتفاظ بالإيصال.', kop: 'تم نسخ رابط الإيصال', yok: 'لم يتم العثور على الإيصال.<br>يرجى مسح رمز QR مرة أخرى.', baslik: 'إيصال' }
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const tl = n => (Math.round(Number(n) * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+const tl = n => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+// Linkteki değerler dışarıdan gelir: sayı bekleneni sayıya çevirmeden sayfaya yazma
+const say = v => { const n = Number(v); return isFinite(n) ? n : 0; }, ml = k => say(k[1]);
 const pad = n => String(n).padStart(2, '0');
 function coz(h) {
   h = h.replace(/-/g, '+').replace(/_/g, '/'); while (h.length % 4) h += '=';
@@ -61,8 +67,9 @@ function coz(h) {
 }
 let f = null;
 try { f = coz(location.hash.slice(1)); } catch (e) {}
-const L = DIL[f && f.l] || DIL.tr;
+const L = (f && Object.prototype.hasOwnProperty.call(DIL, f.l) && DIL[f.l]) || DIL.tr;
 if (f && f.l === 'ar') { document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar'; } else if (f && f.l === 'en') document.documentElement.lang = 'en';
+if (f && Array.isArray(f.k)) f.k = f.k.filter(Array.isArray).slice(0, 200);
 if (!f || !Array.isArray(f.k)) {
   document.getElementById('m').innerHTML = '<div class="hata">' + L.yok + '</div>';
 } else {
@@ -72,7 +79,7 @@ if (!f || !Array.isArray(f.k)) {
     <div class="dk">${esc(dk.ad.replace('Şehri Sabun ', ''))}</div>
     <div class="tarih">${d.getDate()}.${pad(d.getMonth() + 1)}.${d.getFullYear()} · ${pad(d.getHours())}:${pad(d.getMinutes())}</div>
     <div class="cizgi"></div>
-    ${f.k.map(k => `<div class="kalem"><span class="ad">${esc(k[0])}<small>${k[1] ? k[1] + ' ml' : ''}${k[2] > 1 ? (k[1] ? ' · ' : '') + k[2] + ' × ' + tl(k[3]) + ' ₺' : ''}</small></span><span class="t">${tl(k[3] * k[2])} ₺</span></div>`).join('')}
+    ${f.k.map(k => `<div class="kalem"><span class="ad">${esc(k[0])}<small>${ml(k) ? ml(k) + ' ml' : ''}${say(k[2]) > 1 ? (ml(k) ? ' · ' : '') + say(k[2]) + ' × ' + tl(k[3]) + ' ₺' : ''}</small></span><span class="t">${tl(say(k[3]) * say(k[2]))} ₺</span></div>`).join('')}
     <div class="cizgi"></div>
     ${f.i ? `<div class="satir"><span>${esc(L.ara)}</span><span>${tl(f.a)} ₺</span></div><div class="satir ind"><span>${esc(L.ind)}</span><span>−${tl(f.i)} ₺</span></div>` : ''}
     <div class="top"><span>${esc(L.top)}</span><b>${tl(f.T)} ₺</b></div>
@@ -80,9 +87,11 @@ if (!f || !Array.isArray(f.k)) {
     <div class="cizgi"></div>
     ${f.ar || dk.adres ? `<div class="adres">📍 ${esc(f.ar || dk.adres)}</div>` : ''}
     <div class="tes">${esc(L.tes)}</div>${f.nt ? `<div class="adres" style="margin-top:6px">${esc(f.nt)}</div>` : ''}
+    <div class="mali">${esc(L.mali)}</div>
   </div>
-  <div class="btns"><button class="g" onclick="print()">${esc(L.pdf)}</button><button id="pay">${esc(L.pay)}</button></div>
+  <div class="btns"><button class="g" id="pdf">${esc(L.pdf)}</button><button id="pay">${esc(L.pay)}</button></div>
   <p class="not">${esc(L.not)}</p>`;
+  document.getElementById('pdf').onclick = () => print();
   document.getElementById('pay').onclick = () => {
     if (navigator.share) navigator.share({ title: mk.join(' ') + ' ' + L.baslik, url: location.href }).catch(() => {});
     else { navigator.clipboard && navigator.clipboard.writeText(location.href); alert(L.kop); }

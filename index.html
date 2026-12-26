@@ -2,6 +2,9 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<!-- Bu sayfa yalnız aşağıdaki adreslerle konuşabilir; araya sokulan bir kod bilgileri başka yere gönderemez. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com; style-src 'self' 'unsafe-inline' https://cdn.onesignal.com https://onesignal.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://onesignal.com https://*.onesignal.com; frame-src 'self' https://*.google.com https://*.googleusercontent.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>&#8203;</title>
 <meta name="theme-color" content="#ffffff">
@@ -63,7 +66,7 @@ html.acik #bildirimSayfa button.g{background:rgba(31,30,28,.06);color:#1f1e1c}
   <video id="vid" playsinline muted></video>
   <div class="cer"></div><div class="cizgi"></div>
   <div class="ust2"><span class="yazi" id="tYazi">Barkodu çerçeveye tut</span><button class="x" id="tKapat" aria-label="Kapat">×</button></div>
-  <div class="alt"><button id="tElle">Rakamları elle yaz</button></div>
+  <div class="alt"><button id="tElle">Rakamları elle yaz</button><button id="tYok" style="display:none">Barkodu yok</button></div>
 </div>
 
 <div class="ust" id="bildirimSayfa"><div class="kutu">
@@ -78,7 +81,7 @@ html.acik #bildirimSayfa button.g{background:rgba(31,30,28,.06);color:#1f1e1c}
 const LINK = 'https://script.google.com/macros/s/AKfycbyORGJquK7QZObAiooTBBBrKI3fczxf0V6vTV40qX9vGncJvsvEl2iwBNHF1sD0-9AAAw/exec';
 // ↑↑↑
 const MUSTERI = '';   // müşteri kopyasında müşterinin kodu yazar, senin dükkanında boş kalır
-const SURUM = 7, EK = MUSTERI ? '-' + MUSTERI : '', ETIKET_ON = MUSTERI ? MUSTERI + ':' : '';
+const SURUM = 8, EK = MUSTERI ? '-' + MUSTERI : '', ETIKET_ON = MUSTERI ? MUSTERI + ':' : '';
 
 // ===== Ayarlar: bu telefonda tek yerde durur, her yazışta baştan okunmaz =====
 const AYAR_K = 'kasa-ayar' + EK, HEMEN = { 'kasa-bekleyen': 1, 'kasa-pin': 1, 'kasa-onay': 1, 'kasa-isim': 1, 'kasa-cihaz': 1, 'kasa-kapi': 1 };
@@ -265,7 +268,7 @@ addEventListener('message', e => {
   if (d.kasa === 'sesKayitIptal') sesKayitBitir(true);
   if (d.kasa === 'yenile') { cikiliyor = true; ayarBas(); (AYAR['kasa-pin'] ? Promise.resolve() : Promise.all([uiSil(), veriSil()])).then(() => location.reload()); }
   if (d.kasa === 'titre') { try { navigator.vibrate && navigator.vibrate(35) } catch (_) {} }
-  if (d.kasa === 'tara') { taramaBaslat(); geriEkle('tara'); }
+  if (d.kasa === 'tara') { document.getElementById('tYok').style.display = d.yok ? '' : 'none'; taramaBaslat(); geriEkle('tara'); }
   if (d.kasa === 'sesDinle') sesDinle(String(d.dil || 'tr-TR').slice(0, 8));
   if (d.kasa === 'sesDur') { try { sesRec && sesRec.stop() } catch (_) {} }
   if (d.kasa === 'sesOku') sesOku(String(d.metin || '').slice(0, 600), String(d.dil || 'tr-TR').slice(0, 8));
@@ -350,6 +353,7 @@ function zxingYukle() {
   return new Promise((ok, hata) => {
     if (window.ZXingBrowser) return ok();
     const s = document.createElement('script');
+    s.integrity = 'sha256-ta09+SBzjKety3RQjX5raluQJJk/uaDHAtoa2JZOygc='; s.crossOrigin = 'anonymous';   // dosya değiştirilmişse çalışmaz
     s.src = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js';
     s.onload = ok; s.onerror = hata; document.head.appendChild(s);
   });
@@ -392,6 +396,7 @@ async function taramaBaslat() {
 }
 document.getElementById('tKapat').onclick = () => taramaBitir({});
 document.getElementById('tElle').onclick = () => taramaBitir({ elle: true });
+document.getElementById('tYok').onclick = () => taramaBitir({ yok: true });
 
 // ===== Bildirimler (OneSignal) =====
 // Etiketler (isim, rol) her açılışta ve izin değişince yeniden yazılır. iPhone'da ilk izinde
